@@ -1,0 +1,231 @@
+// vi.mjs: toàn bộ thông điệp của công cụ, chỉ tiếng Việt.
+// Giữ nguyên các {placeholder}; test/lib.test.mjs kiểm tra danh sách khóa và placeholder khớp với bản gốc.
+
+export const MESSAGES_VI = {
+  usage: `FLOP Agent VN {version}: mua inference đã được xác minh trên FLOP Testnet bằng chính ví của bạn.
+Cách dùng: node kfa.mjs <lệnh> [tùy chọn]
+
+Lệnh:
+  miners   Kiểm tra và xếp hạng miner (không tốn tiền, không cần ví)
+  status   Số dư, sổ ghi và các kênh đang chờ
+  claim    Xin faucet khoản cấp cho agent (lần đầu 1 FLOP; sau đó gấp 2 lần số bạn đã trả kể từ lần cấp trước, tối thiểu 10 FLOP; cần một phiên đã kết toán ở giữa)
+  spend    Mở các phiên trả phí với miner phù hợp nhất; tự hoàn tiền khi kênh bị kẹt
+  recover  Kiểm tra các kênh đang chờ; hoàn tiền kênh đã quá hạn
+  auto     Chạy tự động theo chu kỳ 24 giờ cho 1 hoặc 2 ví: thu hồi kênh treo, claim, chi tiêu, chờ lượt claim kế tiếp
+  web      Mở giao diện web kiểu terminal (chia đôi màn hình cho 2 ví, phí mạng thời gian thực, đếm ngược testnet)
+
+Tùy chọn:
+  --keystore <tệp>[,<tệp>]  flop.keystore.json (hoặc flop-wallet-*.json); đặt 2 tệp cách nhau dấu phẩy để chạy 2 ví
+                            (cũng đọc được từ KFA_KEYSTORES trong tệp .env)
+  --budget <FLOP>           spend: tổng tối đa trả cho miner trong lượt chạy (mặc định 0.2)
+  --per-session <FLOP>      spend: mức thanh toán mỗi phiên (mặc định 0.05)
+  --max-per-session <FLOP>  tối đa mỗi phiên; miner đòi cao hơn sẽ bị bỏ qua (mặc định 0.5; auto/web mặc định 3)
+  --sessions <n>            spend: số phiên tối đa (mặc định 10)
+  --model <slug>            chỉ dùng miner phục vụ model này (vd. qwen/qwen3-8b)
+  --prompt "<văn bản>"      spend: câu hỏi cố định (nếu không, dùng ngẫu nhiên câu hỏi tiếng Việt ngắn)
+  --max-tokens <n>          spend: độ dài câu trả lời (mặc định 128)
+  --claim                   spend: xin faucet khi số dư thấp
+  --allow-unproven          thử cả miner chưa có dữ liệu FLOPScan hoặc 2 giờ qua chưa nhận thanh toán
+  --all                     liệt kê từng miner bị loại
+  --retry-minutes <phút>    claim: khi faucet bận, thử lại trong ngần này phút (tối đa 720)
+  --no-wait                 spend: không chờ hoàn tiền kênh kẹt (chạy recover sau)
+  --ignore-fees             spend: vẫn chi tiêu khi phí mạng cao (bình thường --yes sẽ không bắt đầu)
+  --max-fee-multiplier <x>  spend: trần hệ số phí của SDK (mặc định 50, tối đa 100)
+  --cycles <n>              auto: số chu kỳ tối đa (mặc định chạy mãi)
+  --fee-wait <phút>         auto/web: khi phí cao, chờ tối đa ngần này phút trước khi bỏ qua lượt (mặc định 120)
+  --end-date <YYYY-MM-DD>   auto/web: ngày kết thúc testnet để đếm ngược (mặc định {endDate}, dự kiến)
+  --port <n>                web: cổng giao diện web (mặc định 8787)
+  --send                    recover: gửi giao dịch hoàn tiền (nếu không chỉ hiển thị)
+  --wait                    recover: chờ đến khi hoàn được rồi gửi
+  --yes                     bắt đầu không hỏi xác nhận
+Phí giao dịch không nằm trong ngân sách và thay đổi theo mức tải của mạng; spend hiển thị phí mở kênh và hoàn tiền trước khi bắt đầu.
+Khi có bản mới, công cụ sẽ báo (hỏi GitHub 6 giờ một lần; tắt bằng KFA_NO_UPDATE_CHECK=1).
+Mật khẩu không hiện khi gõ (hoặc dùng biến môi trường FLOP_KEY_PASSWORD, hoặc FLOP_KEY_PASSWORD_1 / FLOP_KEY_PASSWORD_2 cho từng ví).`,
+  connecting: "Đang kết nối mạng: {rpc}",
+  wallet: "Ví: {address}",
+  balance: "Số dư: {free} FLOP (khả dụng)",
+  loadingMiners: "Đang kiểm tra {count} miner (FLOPScan, điểm cuối, dung lượng trên chuỗi); có thể mất 1–2 phút...",
+  githubFound: "Đã đọc {count} địa chỉ miner từ GitHub.",
+  githubFail: "Không đọc được GitHub ({error}); dùng danh sách đi kèm gói.",
+  rankHeader: "Miner dùng được (tốt nhất trước):",
+  rankRow: "{i}. {host}  {model}  PAID(2g) {paid}  hoàn {refunded}  thanh toán gần nhất {last}  hàng đợi {inflight}  trả {escrow} FLOP  điểm {score}{note}",
+  cachedNote: " (bộ nhớ đệm FLOPScan)",
+  flopscanDown: "FLOPScan hiện không phản hồi; dùng bộ nhớ đệm 30 phút gần nhất, và không trả tiền cho miner không có dữ liệu.",
+  finalityWait: "Mạng đang chốt khối chậm (chênh {lag} khối); chờ trước khi mở kênh...",
+  finalityStuck: "Mạng đã {min} phút không chốt khối; để an toàn, không mở kênh mới. Thử lại sau ít phút.",
+  minutesAgo: "{n} phút trước",
+  skippedHeader: "Bị loại:",
+  skippedRow: "  {host}: {reason}",
+  skippedSummary: "Loại {n} miner: {parts}. Muốn xem từng miner, thêm --all vào cuối lệnh.",
+  group_cap: "vượt giới hạn mỗi phiên",
+  group_budget: "ngân sách hoặc số dư không đủ",
+  group_record: "2 giờ qua không có thanh toán hoặc hoàn nhiều",
+  group_busy: "đầy hoặc không sẵn sàng",
+  group_not_ready: "chưa sẵn sàng",
+  group_unreachable: "không liên lạc được",
+  group_no_data: "không có dữ liệu FLOPScan",
+  group_model: "model khác",
+  group_other: "khác",
+  noMiner: "Hiện chưa có miner phù hợp để thanh toán.",
+  noMinerRetry: "Chưa có miner phù hợp; sẽ xem lại sau {sec} giây...",
+  plan: "Kế hoạch: trả miner tối đa {budget} FLOP, mỗi phiên {per}–{max} FLOP (theo miner đòi), tối đa {sessions} phiên (phí tính riêng). Bắt đầu? (c/k) ",
+  aborted: "Đã hủy.",
+  feeAbove: "Hệ số phí mạng hiện là {now}. Không khuyến nghị chi tiêu khi trên 50 lần: lúc này mỗi phiên tốn ~{open} FLOP phí mở kênh, và nếu phiên hỏng thì thêm ~{refund} FLOP phí hoàn tiền (ngoài khoản thanh toán; phí không tính vào voucher cũng như khoản cấp của faucet).",
+  feeAboveAsk: "Vẫn tiếp tục? (c/k) ",
+  feeAboveYes: "Khi chạy với --yes, công cụ không chi tiêu khi phí trên 50 lần. Muốn vẫn chi, thêm --max-fee-multiplier {max} vào cuối lệnh.",
+  sessionStart: "[{n}] {host} · {model} · thanh toán {escrow} FLOP\n     Câu hỏi: {prompt}",
+  heartbeat: "     … {min} phút; kênh: {state} (khối {block})",
+  sessionOk: "[{n}] Xong ✓ thanh toán đã kết toán (miner nhận {paid} FLOP). Kênh {channel}",
+  sessionPosted: "[{n}] Câu trả lời đã được xác minh; thanh toán đang trong thời gian khiếu nại (khối {until}). Sau đó: recover --wait",
+  reply: "     Trả lời: {reply}",
+  sessionFail: "[{n}] Phiên không thành: {error}",
+  sdkRecovery: "     SDK khôi phục: {code} ({outcome})",
+  openUnknown: "     Mạng chưa chốt kịp việc mở kênh; kênh vẫn có thể đã mở. Công cụ sẽ theo dõi và hoàn tiền khi quá hạn.",
+  minLearned: "     Miner này đòi tối thiểu {min} FLOP mỗi phiên; công cụ sẽ nhớ trong 24 giờ.",
+  paymentPending: "     Miner đã trả lời nhưng chưa xác nhận được là đã ghi thanh toán lên chuỗi. Kênh đang được theo dõi: nếu miner nhận tiền thì tính, nếu không sẽ hoàn tiền khi hết hạn.",
+  paymentLanded: "     Miner đã ghi thanh toán lên chuỗi ✓ (miner nhận {paid} FLOP). Phiên được tính là xong.",
+  cheapestHint: "Không có miner phù hợp dưới giới hạn mỗi phiên ({cap} FLOP). Miner rẻ nhất là {host}: {need} FLOP. Để thử, dùng: --max-per-session {need}",
+  channelSaved: "     Kênh đã được ghi sổ: {channel}",
+  waitRefund: "     Đang chờ hoàn tiền: khối {block} / {until} (~{min} phút). Đừng tắt; nếu lỡ tắt, chạy recover sau.",
+  waitChain: "     Kênh chưa hiện trên chuỗi; theo dõi thêm vài phút...",
+  channelClosed: "     Kênh đã đóng; không còn tiền bị khóa.",
+  paymentUnclear: "     Kênh đã đóng và không còn tiền bị khóa; FLOPScan chưa hiện việc thanh toán có tới miner hay không. Nếu sau này hiện ra, lần status, claim hoặc spend kế tiếp sẽ tính phiên này là xong.",
+  paymentLandedLater: "Khoản thanh toán của một phiên trước đã hiện trên FLOPScan ✓ (kênh {channel}, miner nhận {paid} FLOP); đã tính là xong.",
+  longReply: "Lưu ý: --max-tokens {n} yêu cầu câu trả lời dài. SDK chờ miner tối đa 60 giây; với miner chậm, phiên có thể hết thời gian. Từ 1024 trở xuống an toàn hơn.",
+  refunded: "     Đã hoàn tiền: {amount} FLOP (giao dịch {tx})",
+  finalized: "     Đã chốt thanh toán: miner nhận {paid} FLOP (giao dịch {tx})",
+  refundLater: "     Hoàn tiền sau: node kfa.mjs recover --keystore <tệp> --wait",
+  rpcError: "     Lỗi mạng: {error} (sẽ thử lại)",
+  lowBalance: "Số dư không đủ: {free} FLOP; một phiên cần ~{need} FLOP. Xin faucet bằng: --claim",
+  budgetDone: "Đã hết ngân sách: {spent} / {budget} FLOP.",
+  claiming: "Đang xin faucet khoản cấp cho agent...",
+  faucetBusy: "     Faucet đang bận (chưa trả gì); {sec} giây nữa thử lại với số yêu cầu mới ({attempt}/{max})...",
+  faucetRetry: "     Faucet chưa phản hồi được; {sec} giây nữa gửi lại đúng yêu cầu đó ({attempt}/{max})...",
+  faucetBusyFinal: "Faucet đang bận ({detail}); chưa trả gì. Vài giờ nữa chạy lại claim, hoặc thêm --retry-minutes 180 để thử lâu hơn.",
+  faucetBusyFinalPatient: "Sau {n} lần thử, faucet vẫn chưa có chỗ ({detail}); chưa trả gì. Vài giờ nữa thử lại.",
+  claimingPatient: "Đang xin faucet khoản cấp cho agent; nếu bận sẽ thử lại trong {min} phút (dừng bằng Ctrl+C)...",
+  claimPatientProgress: "     … lần thử {n}: faucet bận ({detail}); còn thử khoảng {left} phút nữa...",
+  queueFull: "hàng đợi đầy",
+  capacityFull: "hết dung lượng",
+  faucetFullRetry: "     Dung lượng faucet đã đầy, yêu cầu chưa vào (chưa trả gì); {sec} giây nữa gửi lại đúng yêu cầu đó ({attempt}/{max})...",
+  claimQueuedRetry: "     Yêu cầu đang nằm trong hàng đợi của faucet, khoản cấp chưa được gửi; {sec} giây nữa hỏi lại đúng yêu cầu đó ({attempt}/{max}; không bị trả hai lần)...",
+  claimQueuedPatient: "     … lần thử {n}: yêu cầu đang trong hàng đợi của faucet, khoản cấp chưa được gửi; sẽ hỏi lại đúng yêu cầu đó (còn khoảng {left} phút)...",
+  claimQueued: "Yêu cầu đang trong hàng đợi của faucet; tới lượt sẽ gửi vào ví này. Vài phút nữa chạy lại claim: công cụ hỏi lại đúng yêu cầu đó và báo kết quả (không bị trả hai lần).",
+  transferFailedRetry: "     Faucet không gửi được khoản cấp (chưa trả gì); {sec} giây nữa thử lại với số yêu cầu mới ({attempt}/{max})...",
+  transferFailed: "Faucet không gửi được khoản cấp; chưa trả gì. Vài phút nữa chạy lại claim.",
+  signingHeld: "Faucet hiện không ký khoản cấp; chưa trả gì. Vài giờ nữa chạy lại claim.",
+  nonceRaised: "     Faucet yêu cầu số yêu cầu (nonce) lớn hơn; đang thử lại với số mới...",
+  rateLimitedPause: "     Faucet báo gửi quá dày (HTTP 429); chờ {min} phút rồi gửi lại đúng yêu cầu đó...",
+  faucetUnreachableRetry: "     Không liên lạc được faucet ({detail}); {sec} giây nữa thử lại...",
+  faucetUnknownRetry: "     Kết quả từ faucet chưa rõ ({detail}); {sec} giây nữa gửi lại đúng yêu cầu đó (không bị trả hai lần)...",
+  claimUnreachable: "Không liên lạc được faucet ({detail}); yêu cầu chưa đi, chưa trả gì. Kiểm tra kết nối mạng rồi chạy lại claim.",
+  keepAwake: "     Máy Mac sẽ không ngủ cho đến khi lần thử này xong; đừng gập máy.",
+  spendNotFinal: "Chú ý: {n} phiên chưa được chốt thanh toán (đang trong thời gian khiếu nại). 10 FLOP của faucet cần thanh toán đã chốt; hết hạn thì claim hoặc spend kế tiếp sẽ tự chốt (muốn chờ ngay: recover --wait).",
+  needFinalSpend: "Faucet không cấp: kể từ lần cấp trước chưa thấy thanh toán đã chốt tối thiểu 0,425 FLOP cho miner độc lập. Hãy hoàn thành một phiên bằng spend trước (nếu còn phiên dở thì recover --wait), vài phút sau chạy lại claim.",
+  walletCap: "Ví này đã chạm giới hạn 24 giờ (tối đa 1000 FLOP mỗi 24 giờ). Lần xin kế tiếp: {at} (theo giờ máy của bạn).",
+  faucetDailyCap: "Giới hạn hằng ngày chung của faucet cho mọi người đã đầy; chưa trả gì. Sau {at} hãy chạy lại claim (theo giờ máy của bạn); công cụ sẽ gửi lại đúng yêu cầu đó.",
+  faucetBlocked: "Cloudflare phía trước faucet đã chặn kết nối này ({detail}); yêu cầu chưa tới faucet. Thử liên tục cũng vô ích: vài giờ nữa thử một lần; nếu vẫn bị thì phía FLOP cần sửa (flop-labs/network #2203).",
+  locale: "vi-VN",
+  rpcUnreachable: "Không kết nối được mạng FLOP ({rpc}): mạng đang rất chậm hoặc không phản hồi. Vài phút nữa thử lại.",
+  rpcWait: "     Mất kết nối với mạng FLOP; đang chờ kết nối lại (tối đa {min} phút)...",
+  rpcLost: "Đã mất kết nối với mạng FLOP một thời gian dài ({rpc}). Khi mạng ổn lại, chạy lại lệnh; nếu còn kênh dở dang thì chạy recover --wait trước.",
+  badFeeCeiling: "Với --max-fee-multiplier hãy nhập số từ 1 đến {max}, vd. 100 (đã nhập: \"{value}\").",
+  feeCapHint: "Muốn vẫn chi tiêu, thêm --max-fee-multiplier {max} vào cuối lệnh; hiện phí mỗi phiên ~{session} FLOP (ngoài khoản thanh toán).",
+  feeCapHintPlain: "Muốn vẫn chi tiêu, thêm --max-fee-multiplier {max} vào cuối lệnh (phí đang cao; ngoài khoản thanh toán).",
+  faucetLimitedFor: "Faucet tạm giới hạn kết nối internet này (HTTP 429, gửi quá dày). Sau {min} phút hãy chạy claim một lần; công cụ sẽ gửi lại đúng yêu cầu đó.",
+  faucetLimited: "Faucet tạm giới hạn kết nối internet này (HTTP 429, gửi quá dày). Chờ 15–30 phút rồi chạy claim một lần; công cụ sẽ gửi lại đúng yêu cầu đó.",
+  claimOk: "Faucet đã chấp nhận: {amount} FLOP (giao dịch {tx})",
+  claimFail: "Faucet không cấp: {error}",
+  claimUnknown: "Kết quả từ faucet chưa rõ ({detail}). Yêu cầu đó (nonce {nonce}) sẽ được gửi lại ở lần claim kế tiếp; vài giờ nữa hãy chạy lại claim.",
+  tooManyFails: "{n} phiên liên tiếp không thành; dừng lại.",
+  summary: "Tổng kết: {ok} phiên xong, {fail} phiên không thành. Đã chi: {spent} FLOP. Phí mạng: ~{fees} FLOP. Số dư: {before} → {after} FLOP.",
+  recoverNone: "Không có kênh nào đang chờ.",
+  recoverRow: "{channel} ({status}): {action}",
+  recoverDryRun: "     Có thể gửi. Để gửi: --send",
+  interrupted: "Đã dừng. Nếu còn kênh đang mở thì đã ghi sổ: node kfa.mjs recover --keystore <tệp> --wait",
+  journal: "Sổ ghi: {settled} phiên đã hoàn tất (tổng {spent} FLOP), {open} kênh đang chờ.",
+  pendingRow: "  {channel} · {status} · {host} · {at}",
+  faucetPending: "Faucet: có một yêu cầu chưa rõ kết quả (nonce {nonce}); claim sẽ gửi lại đúng yêu cầu đó.",
+  needKeystore: "Cần --keystore: tệp flop.keystore.json (hoặc flop-wallet-*.json tải từ DID Studio). Có thể đặt KFA_KEYSTORES trong tệp .env.",
+  errorPrefix: "Lỗi: ",
+  runtimeIncompatible: "Mạng FLOP đã được nâng cấp và phiên bản công cụ này ({version}) không chạy được với mạng mới. Hãy cập nhật công cụ (xem hướng dẫn bước 9): https://github.com/kriptolia/flop-agent",
+  updateAvailable: "Bản gốc kriptolia/flop-agent có phiên bản mới {latest} (bản Việt hóa này dựa trên {current}). Nếu mạng FLOP vừa nâng cấp, hãy xem thay đổi và cập nhật: https://github.com/kriptolia/flop-agent",
+  feeNow: "Phí mạng hiện tại: mở kênh ~{open} FLOP (mỗi phiên), nếu phiên hỏng thì hoàn tiền thêm ~{refund} FLOP (ngoài khoản thanh toán).",
+  feeHigh: "Phí mạng hiện đang rất cao: phí một phiên vượt một phần tư khoản thanh toán. Chờ phí giảm rồi chi tiêu sẽ có lợi hơn.",
+  feeHighYes: "Khi chạy với --yes, không bắt đầu chi tiêu lúc phí cao thế này. Muốn vẫn chi, thêm --ignore-fees vào cuối lệnh.",
+  feeRose: "Phí mạng đã tăng (~{session} FLOP mỗi phiên); đã dừng chi tiêu. Khi phí giảm, chạy lại (hoặc thêm --ignore-fees).",
+  feeCap: "Hệ số phí mạng hiện là {now}; SDK của FLOP không mở phiên mới khi trên {max}. Chưa mở phiên, chưa mất tiền. Khi phí giảm, chạy lại.",
+  badOption: "Tùy chọn không hiểu: {names}. Kiểm tra chính tả; tên tùy chọn bắt đầu bằng hai dấu gạch (vd. --max-per-session 3). Xem tất cả: node kfa.mjs --help",
+  badExtra: "Có từ không hiểu trong lệnh: {words}. Mỗi tùy chọn bắt đầu bằng hai dấu gạch và nhận một giá trị (vd. --budget 5); hãy đặt nội dung --prompt trong dấu ngoặc kép.",
+  badAmount: "Với {name} hãy nhập số tiền FLOP, vd. 3 hoặc 0.9 (đã nhập: \"{value}\").",
+  badInt: "Với {name} hãy nhập một số nguyên dương, vd. 5 (đã nhập: \"{value}\").",
+  passwordPrompt: "Mật khẩu ví (DID) (không hiện khi gõ): ",
+  passwordPromptFor: "Mật khẩu ví {name} ({n}/{total}) (không hiện khi gõ): ",
+  badPassword: "Không mở được ví: sai mật khẩu hoặc tệp bị hỏng.",
+  walletMissing: "Không tìm thấy tệp ví: {path}. Hãy thay tên tệp trong lệnh bằng tên tệp của bạn. Cách dễ nhất: kéo tệp thả vào cửa sổ terminal, đường dẫn đầy đủ sẽ tự hiện.",
+  walletNotKeystore: "Tệp này không phải tệp ví FLOP: {path}. Hãy dùng tệp keystore mã hóa (flop.keystore.json hoặc flop-wallet-….json), không phải tệp agent_identity.json / technocore-identity-….json (đó là tệp sao lưu chứa seed, không đưa cho công cụ).",
+  action_wait: "đang chờ (khối {until})",
+  action_wait_chain: "chưa hiện trên chuỗi, đang chờ",
+  action_timeout: "có thể hoàn tiền (timeout)",
+  action_expireForceOpen: "có thể hoàn tiền (expireForceOpen)",
+  action_finalize: "có thể chốt thanh toán (finalize)",
+  action_done: "đã đóng",
+  action_unknown: "trạng thái không rõ, cần kiểm tra thủ công",
+  state_Open: "đang mở",
+  state_PendingAck: "chờ miner xác nhận",
+  state_Settling: "đang xử lý thanh toán",
+  state_Closed: "đã đóng",
+  state_none: "không có trên chuỗi",
+  state_unknown: "đang chuẩn bị",
+  reason_inactive: "không hoạt động",
+  reason_blacklisted: "bị đưa vào danh sách đen",
+  reason_no_calibration: "chưa hiệu chuẩn",
+  reason_unavailable: "không sẵn sàng",
+  reason_no_flopscan: "không lấy được dữ liệu FLOPScan",
+  reason_mostly_refunded: "2 giờ qua thanh toán/hoàn {detail}",
+  reason_no_proof: "không có bằng chứng",
+  reason_timeout: "không phản hồi (hết thời gian)",
+  reason_unreachable: "không liên lạc được",
+  reason_proof_http: "điểm cuối trả HTTP {detail}",
+  reason_proof_too_large: "phản hồi của điểm cuối quá lớn",
+  reason_bad_proof: "không đọc được phản hồi của điểm cuối",
+  reason_wrong_network: "thuộc mạng khác",
+  reason_endpoint_of_another_account: "điểm cuối thuộc tài khoản khác",
+  reason_not_ready: "chưa sẵn sàng",
+  reason_no_model: "không khai báo model",
+  reason_other_model: "phục vụ model khác ({detail})",
+  reason_no_cap: "không có dung lượng",
+  reason_fully_reserved: "dung lượng đã kín",
+  reason_too_many_reservations: "quá nhiều lượt đặt chỗ đang mở",
+  reason_no_capacity: "dung lượng không đủ",
+  reason_escrow_above_cap: "cần tối thiểu {detail} FLOP (vượt giới hạn mỗi phiên)",
+  reason_over_budget: "vượt ngân sách còn lại ({detail} FLOP)",
+  reason_low_balance: "số dư không đủ ({detail} FLOP)",
+  reason_no_recent_paid: "2 giờ qua chưa nhận thanh toán nào",
+
+  // ---- Mới trong bản Việt hóa: nhiều ví, chạy tự động, hồ sơ miner, web ----
+  walletsNote: "Lưu ý: nhiều ví do cùng một người điều khiển được tính là một người tham gia (quy định của chương trình); ví thứ hai không nhân đôi voucher, chỉ tăng chi phí phí mạng.",
+  daysLeft: "Testnet còn khoảng {days} ngày (dự kiến kết thúc {date}; ngày chính thức có thể thay đổi).",
+  testnetOver: "Ngày kết thúc dự kiến của testnet ({date}) đã qua; hãy kiểm tra thông báo chính thức.",
+  autoStart: "Chế độ tự động cho {n} ví. Mỗi chu kỳ: thu hồi kênh treo → claim faucet → chi tiêu → chờ lượt claim kế tiếp (~24 giờ). Dừng bằng Ctrl+C.",
+  autoCycle: "Chu kỳ {n} bắt đầu.",
+  autoBudget: "Ngân sách chu kỳ này: {budget} FLOP (số dư {balance} FLOP).",
+  autoLowBalance: "Số dư {free} FLOP chưa đủ để chi tiêu; thử claim faucet.",
+  autoClaimed: "Đã nhận khoản cấp từ faucet; tiếp tục chi tiêu.",
+  autoClaimWait: "Chưa claim được. Lần thử claim kế tiếp lúc {at}.",
+  autoNextClaim: "Chờ đến {at} cho lượt claim kế tiếp (còn ~{hours} giờ)...",
+  autoSpendDone: "Chu kỳ {n} xong: {ok} phiên, đã chi {spent} FLOP.",
+  autoStopped: "Đã dừng chế độ tự động.",
+  autoCyclesDone: "Đã chạy đủ {n} chu kỳ.",
+  feeWaiting: "Phí mạng đang cao (hệ số {now}); {sec} giây nữa kiểm tra lại (chờ tối đa {min} phút)...",
+  feeWaitGaveUp: "Phí mạng vẫn cao sau {min} phút; bỏ qua lượt này.",
+  minerBusyWait: "Miner phù hợp đang được ví kia dùng; {sec} giây nữa thử lại...",
+  statsCooling: "Tạm nghỉ {n} miner vừa lỗi liên tiếp (30 phút).",
+  perSessionRaised: "Phí mở kênh ~{open} FLOP: nâng mức thanh toán mỗi phiên lên {per} FLOP để phí không vượt ~5%.",
+  minerStats: "Hồ sơ miner của bạn: {host} thành công {ok}/{total}, độ trễ trung bình {latency} giây.",
+  webListening: "Giao diện web đang chạy: {url}",
+  webStopHint: "Mở địa chỉ trên trong trình duyệt. Nhấn Ctrl+C để tắt (các kênh đang mở đã được ghi sổ, chạy recover nếu cần).",
+  webNeedOneWallet: "Cần ít nhất một ví cho giao diện web (--keystore a.json,b.json hoặc KFA_KEYSTORES).",
+  walletDuplicate: "Hai tệp ví trùng một địa chỉ ({address}); hãy dùng hai ví khác nhau.",
+  tooManyWallets: "Tối đa 2 ví cho mỗi lần chạy; đã đưa {n}.",
+};
