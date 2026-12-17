@@ -1,6 +1,6 @@
 {
   "name": "flop-agent-vn",
-  "version": "0.1.18-vn.1",
+  "version": "0.1.19-vn.1",
   "description": "FLOP Agent VN: bản tiếng Việt của Kriptolia FLOP Agent. Mua inference đã xác minh trên FLOP Testnet bằng ví của bạn, chạy tự động 1–2 ví theo chu kỳ 24 giờ, có giao diện web kiểu terminal.",
   "type": "module",
   "bin": {
@@ -32,7 +32,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@flop-labs/sdk": "0.17.1",
+    "@flop-labs/sdk": "0.17.2",
     "@polkadot/api": "^17.0.2",
     "@polkadot/keyring": "^14.0.3",
     "@polkadot/util": "^14.0.3",

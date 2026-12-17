@@ -405,7 +405,7 @@ test("spend: pays the best miner until the budget is used, journals without secr
   assert.deepEqual(j.channels.map((c) => c.status), ["settled", "settled"]);
   assert.ok(j.channels.every((c) => c.intent === undefined && c.minerPaid === "42500000000000000"));
   assert.equal(readFileSync(join(home, `journal-${agent.address}.json`), "utf8").includes("secretseed"), false);
-  assert.equal(statSync(join(home, `journal-${agent.address}.json`)).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(statSync(join(home, `journal-${agent.address}.json`)).mode & 0o777, 0o600);
 });
 
 test("spend: a stuck channel is refunded by the tool, then the next miner is paid", async () => {
@@ -684,8 +684,8 @@ test("spend: a payment FLOPScan does not show yet is named as unclear, and count
 
 test("spend: a long reply limit gets a note about the SDK's 60 s wait", async () => {
   const w = world();
-  const long = await run(w, ["spend", "--keystore", keystore, "--yes", "--no-github", "--sessions", "1", "--max-tokens", "4096"]);
-  assert.match(long.out, /Not: --max-tokens 4096 uzun bir yanıt ister\. SDK miner'ın yanıtını en fazla 60 sn bekler/);
+  const long = await run(w, ["spend", "--keystore", keystore, "--yes", "--no-github", "--sessions", "1", "--max-tokens", "5000"]);
+  assert.match(long.out, /Not: --max-tokens 5000/);
   const short = await run(w, ["spend", "--keystore", keystore, "--yes", "--no-github", "--sessions", "1", "--max-tokens", "1024"]);
   assert.doesNotMatch(short.out, /uzun bir yanıt/);
 });
@@ -1230,13 +1230,13 @@ test("vi: mặc định là tiếng Việt khi không có --lang, KFA_LANG hay l
   const bad = await run(w, ["spend", "--keystore", keystore, "--budjet", "1"]);
   assert.match(bad.out, /Tùy chọn không hiểu: --budjet/);
   const help = await run(w, ["--help"]);
-  assert.match(help.out, /FLOP Agent VN 0\.1\.18-vn\.1/);
+  assert.match(help.out, /FLOP Agent VN 0\.1\.19-vn\.1/);
   assert.match(help.out, /auto {5}Chạy tự động theo chu kỳ 24 giờ cho 1 hoặc 2 ví/);
   assert.match(help.out, /web {6}Mở giao diện web kiểu terminal/);
 });
 
 test("vi: miner lỗi hai lần liên tiếp bị nghỉ 30 phút, lần chạy sau chọn miner khác", async () => {
-  const w = world({ sessions: ["refundedBySdk", "refundedBySdk"] });
+  const w = world({ sessions: ["beforeOpen", "beforeOpen"] });
   const args = viArgs(["spend", "--keystore", keystore, "--yes", "--budget", "0.1", "--sessions", "1"]);
   const first = await run(w, args);
   assert.match(first.out, /Phiên không thành/);
